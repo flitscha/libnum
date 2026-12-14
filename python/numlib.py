@@ -53,6 +53,9 @@ lib.num_jacobi.restype = ct.c_int
 lib.num_sor.argtypes = [NumCSR, f64, f64, ct.c_double, ct.c_double, ct.c_int]
 lib.num_sor.restype = ct.c_int
 
+lib.num_gauss_seidel.argtypes = [NumCSR, f64, f64, ct.c_double, ct.c_int]
+lib.num_gauss_seidel.restype = ct.c_int
+
 
 # -------- Python wrappers -------------
 
@@ -159,5 +162,20 @@ def sor(A, b, omega=1.0, x0=None, tol=1e-8, maxit=10_000):
     assert b.shape == (n,)
     x = np.zeros(n) if x0 is None else np.array(x0, dtype=np.float64)
     it = lib.num_sor(M, b, x, omega, tol, maxit)
+    return x, it
+
+
+def gauss_seidel(A, b, x0=None, tol=1e-8, maxit=10_000):
+    """
+    Solve A x = b with Gauss-Seidel (same as SOR with omega = 1, but without copying A).
+    Returns (x, iterations)
+    iterations = -1: not converged, -2: zero on the diagonal.
+    """
+    M = _csr(A)
+    n = M.n
+    b = _vec(b)
+    assert b.shape == (n,)
+    x = np.zeros(n) if x0 is None else np.array(x0, dtype=np.float64)
+    it = lib.num_gauss_seidel(M, b, x, tol, maxit)
     return x, it
 

@@ -116,6 +116,60 @@ def test_sor_zero_diagonal():
     assert it == -2
 
 
+def test_gauss_seidel_poisson_1d():
+    n = 30
+    A, b = poisson_1d(n), np.ones(n)
+    x, it = numlib.gauss_seidel(A, b, tol=1e-10, maxit=100_000)
+    assert it > 0, "did not converge"
+    assert np.allclose(x, spla.spsolve(A.tocsc(), b), rtol=1e-6)
+
+
+def test_gauss_seidel_diag_dominant_nonsymmetric():
+    A = diag_dominant(500)
+    b = rng.standard_normal(500)
+    x, it = numlib.gauss_seidel(A, b, tol=1e-10)
+    assert it > 0, "did not converge"
+    assert np.allclose(x, spla.spsolve(A.tocsc(), b), rtol=1e-6)
+
+
+def test_gauss_seidel_equals_sor_omega_one():
+    # Same method, only implemented without copying A: dividing by omega = 1.0 is exact,
+    # so x and the iteration count must agree bit for bit.
+    A = diag_dominant(300)
+    b = rng.standard_normal(300)
+    x_gs, it_gs = numlib.gauss_seidel(A, b, tol=1e-10)
+    x_sor, it_sor = numlib.sor(A, b, omega=1.0, tol=1e-10)
+    assert it_gs == it_sor
+    assert np.array_equal(x_gs, x_sor)
+
+
+def test_gauss_seidel_initial_guess_is_used():
+    A, b = poisson_1d(20), np.ones(20)
+    x_exact = spla.spsolve(A.tocsc(), b)
+    _, it = numlib.gauss_seidel(A, b, x0=x_exact, tol=1e-8)
+    assert it == 1
+
+
+def test_gauss_seidel_does_not_modify_input():
+    # P is A itself here, so make sure A's data is only read, never written.
+    A = poisson_1d(20)
+    data_before = A.data.copy()
+    numlib.gauss_seidel(A, np.ones(20))
+    assert np.array_equal(A.data, data_before)
+
+
+def test_gauss_seidel_zero_diagonal():
+    A = sp.csr_matrix(np.array([[2.0, 1.0, 0.0], [1.0, 0.0, 1.0], [0.0, 1.0, 2.0]]))
+    _, it = numlib.gauss_seidel(A, np.ones(3))
+    assert it == -2
+
+
+def test_gauss_seidel_not_converged():
+    A, b = poisson_1d(30), np.ones(30)
+    _, it = numlib.gauss_seidel(A, b, tol=1e-12, maxit=5)
+    assert it == -1
+
+
 def test_iteration_counts_jacobi_gs_sor():
     # Theory for the 1D Poisson matrix: GS needs about half the Jacobi iterations,
     # SOR with optimal omega far fewer.
@@ -124,7 +178,7 @@ def test_iteration_counts_jacobi_gs_sor():
     h = 1.0 / (n + 1)
     omega_opt = 2.0 / (1.0 + np.sin(np.pi * h))
     _, it_j = numlib.jacobi(A, b, tol=1e-8, maxit=100_000)
-    _, it_gs = numlib.sor(A, b, omega=1.0, tol=1e-8, maxit=100_000)
+    _, it_gs = numlib.gauss_seidel(A, b, tol=1e-8, maxit=100_000)
     _, it_sor = numlib.sor(A, b, omega=omega_opt, tol=1e-8, maxit=100_000)
     print(f"        iterations: Jacobi {it_j}, GS {it_gs}, SOR {it_sor}")
     assert 0 < it_sor < it_gs < it_j
