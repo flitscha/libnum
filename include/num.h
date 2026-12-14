@@ -1,0 +1,49 @@
+#pragma once
+
+// -------- Level 1: vector kernels (vec.c) ----------
+
+// Dot product x . y
+double num_dot(int n, const double *x, const double *y);
+
+// y := a*x + y, in place ("a x plus y", BLAS naming)
+void num_axpy(int n, double a, const double *x, double *y);
+
+// Euclidean norm ||x||_2
+double num_nrm2(int n, const double *x);
+
+// ------- Sparse matrices in CSR format (sparse.c) -----------
+
+typedef struct {
+    int n;
+    const int *indptr;
+    const int *indices;
+    const double *data;
+} num_csr;
+
+// Sparse Matrix-Vector Multiplication
+// y = A x, A in CSR format (n x n)
+void num_spmv(const num_csr matrix, double *x, double *y);
+
+// extract the diagonal of a matrix in CSR format
+// returns the number of zero-entries
+int num_diag(const num_csr A, double *d);
+
+// Solve L x = b by forward substitution, where L is a lower triangular matrix
+// (including the diagonal) in CSR format. Entries above the diagonal are ignored.
+// returns -1, if a diagonal-entry is missing; returns -2, if a diagonal entry is zero.
+int num_lower_solve(const num_csr A, const double *b, double *x);
+
+// ------------ Iterative solvers (solvers.c) -----------------
+
+// the following functions all return the number of iterations. If not converged, -1 is returned.
+// -2 is returned, if the matrix cannot be inverted.
+
+// Solve the system A x = b, using jacobi-iteration. The matrix A is in CSR format
+// the input x is the initial guess. The output is written into this same variable.
+int num_jacobi(const num_csr A, const double *b, double *x, double tol, int maxit);
+
+// Solve the system A x = b, using sor with the parameter omega.
+int num_sor(const num_csr A, const double *b, double *x, double omega, double tol, int maxit);
+
+int num_gauss_seidel(const num_csr A, const double *b, double *x, double tol, int maxit);
+

@@ -1,0 +1,9 @@
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 100
+AllowShortFunctionsOnASingleLine: Empty
+# Keep #pragma lines (e.g. OpenMP) where they are written, indented with the code.
+IndentPPDirectives: Leave
+# Do not align trailing // comments into a column.
+AlignTrailingComments:
+  Kind: Never
