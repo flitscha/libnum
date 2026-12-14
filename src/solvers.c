@@ -151,3 +151,81 @@ int num_gauss_seidel(const num_csr A, const double *b, double *x, double tol, in
     return num_regular_splitting(A, b, x, tol, maxit, solve_P_sor, &context);
 }
 
+
+// -------------------- CG ----------------------------
+
+// Solve A x = b with the conjugate gradient method. A must be symmetric positive definite.
+// the input x is the initial guess. The output is written into this same variable.
+// returns the number of iterations, -1 if not converged, -2 if p^T A p <= 0 (A not SPD)
+int num_cg(const num_csr A, const double *b, double *x, double tol, int maxit) {
+    // allocate helper memory
+    double *r = (double*)malloc(sizeof(double) * A.n);
+    double *p = (double*)malloc(sizeof(double) * A.n);
+    double *Ap = (double*)malloc(sizeof(double) * A.n);
+
+    // calculate the initial residual
+    num_spmv(A, x, r); // r = A x
+    double rr = 0.0; // rr will be ||b - A x||^2
+    // TODO: this pattern was already used twice: write a function for this?
+    #pragma omp parallel for reduction(+ : rr) if (A.n > 50000)
+    for (int i = 0; i < A.n; i++) {
+        double r_i = b[i] - r[i];
+        r[i] = r_i; // r[i] = b - A x
+        rr += r_i * r_i;
+    }
+
+    // first direction is the residual: p := r
+    // TODO: write a copy-function
+    #pragma omp parallel for if (A.n > 50000)
+    for (int i = 0; i < A.n; i++) {
+        p[i] = r[i];
+    }
+
+    // prepare two norms
+    double b_norm = num_nrm2(A.n, b);
+
+    int iteration = 0;
+    while (sqrt(rr) > tol * b_norm && iteration < maxit) {
+        num_spmv(A, p, Ap);
+        double pAp = num_dot(A.n, p, Ap);
+        if (pAp <= 0) {
+            free(r);
+            free(p);
+            free(Ap);
+            return -2;
+        }
+
+        // step size, according to exact line-search
+        double alpha = rr / pAp;
+
+        // update x and r
+        num_axpy(A.n, alpha, p, x); // x := x + alpha p
+        num_axpy(A.n, -alpha, Ap, r); // r := r - alpha A p
+
+        // calculate the new norm, to obtain the next direction
+        // (gram schmidt algorithm, using the inner product induced by A)
+        double rr_new = num_dot(A.n, r, r);
+        double beta = rr_new / rr;
+        // new direction: p := r + beta p
+        #pragma omp parallel for if (A.n > 50000)
+        for (int i = 0; i < A.n; i++) {
+            p[i] = r[i] + beta * p[i];
+        }
+
+        rr = rr_new;
+        iteration++;
+    }
+
+    free(r);
+    free(p);
+    free(Ap);
+
+    if (sqrt(rr) > tol * b_norm) {
+        return -1;
+    } else {
+        return iteration;
+    }
+}
+
+
+

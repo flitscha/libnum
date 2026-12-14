@@ -47,3 +47,8 @@ int num_sor(const num_csr A, const double *b, double *x, double omega, double to
 
 int num_gauss_seidel(const num_csr A, const double *b, double *x, double tol, int maxit);
 
+// Solve A x = b with the conjugate gradient method. A must be symmetric positive definite.
+// the input x is the initial guess. The output is written into this same variable.
+// returns the number of iterations, -1 if not converged, -2 if p^T A p <= 0 (A not SPD)
+int num_cg(const num_csr A, const double *b, double *x, double tol, int maxit);
+

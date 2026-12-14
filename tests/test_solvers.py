@@ -185,5 +185,95 @@ def test_iteration_counts_jacobi_gs_sor():
     assert abs(it_gs / it_j - 0.5) < 0.1
 
 
+def poisson_2d(m):
+    """2D finite-difference Laplacian on an m x m grid (5-point stencil), size m^2."""
+    T = poisson_1d(m)
+    I = sp.identity(m, format="csr")
+    return (sp.kron(I, T) + sp.kron(T, I)).tocsr()
+
+
+def random_spd(n):
+    """Random sparse SPD matrix B B^T + I."""
+    B = sp.random(n, n, density=0.02, format="csr", random_state=3)
+    return (B @ B.T + sp.identity(n)).tocsr()
+
+
+def test_cg_poisson_1d():
+    n = 30
+    A, b = poisson_1d(n), np.ones(n)
+    x, it = numlib.cg(A, b, tol=1e-10)
+    assert it > 0, "did not converge"
+    assert np.allclose(x, spla.spsolve(A.tocsc(), b), rtol=1e-6)
+
+
+def test_cg_at_most_n_iterations():
+    # In exact arithmetic CG terminates after at most n steps; for this small,
+    # well-behaved system rounding errors should not change that.
+    n = 30
+    A, b = poisson_1d(n), rng.standard_normal(n)
+    _, it = numlib.cg(A, b, tol=1e-10)
+    assert 0 < it <= n
+
+
+def test_cg_poisson_2d():
+    A = poisson_2d(20)
+    b = rng.standard_normal(400)
+    x, it = numlib.cg(A, b, tol=1e-10)
+    assert it > 0, "did not converge"
+    assert np.allclose(x, spla.spsolve(A.tocsc(), b), rtol=1e-6)
+
+
+def test_cg_random_spd():
+    A = random_spd(300)
+    b = rng.standard_normal(300)
+    x, it = numlib.cg(A, b, tol=1e-10)
+    assert it > 0, "did not converge"
+    assert np.allclose(x, spla.spsolve(A.tocsc(), b), rtol=1e-6)
+
+
+def test_cg_initial_guess_is_used():
+    # CG checks the residual before the first step: exact x0 -> 0 iterations.
+    A, b = poisson_1d(20), np.ones(20)
+    x_exact = spla.spsolve(A.tocsc(), b)
+    _, it = numlib.cg(A, b, x0=x_exact, tol=1e-8)
+    assert it == 0
+
+
+def test_cg_zero_rhs():
+    x, it = numlib.cg(poisson_1d(10), np.zeros(10))
+    assert it == 0
+    assert np.array_equal(x, np.zeros(10))
+
+
+def test_cg_not_converged():
+    A, b = poisson_2d(20), np.ones(400)
+    _, it = numlib.cg(A, b, tol=1e-12, maxit=3)
+    assert it == -1
+
+
+def test_cg_negative_definite():
+    # p^T A p < 0 in the first step.
+    A = sp.diags([-1.0, -2.0, -3.0], format="csr")
+    _, it = numlib.cg(A, np.ones(3))
+    assert it == -2
+
+
+def test_cg_indefinite_zero_curvature():
+    # A = diag(1, -1), b = (1, 1): first direction p = b gives p^T A p = 0 exactly.
+    # Without a check, alpha = rr / 0 = inf and x becomes NaN.
+    A = sp.diags([1.0, -1.0], format="csr")
+    _, it = numlib.cg(A, np.ones(2))
+    assert it == -2
+
+
+def test_iteration_counts_cg_vs_splitting():
+    n = 30
+    A, b = poisson_1d(n), np.ones(n)
+    _, it_gs = numlib.gauss_seidel(A, b, tol=1e-8, maxit=100_000)
+    _, it_cg = numlib.cg(A, b, tol=1e-8)
+    print(f"        iterations: GS {it_gs}, CG {it_cg}")
+    assert 0 < it_cg <= n < it_gs
+
+
 if __name__ == "__main__":
     run_tests(globals())

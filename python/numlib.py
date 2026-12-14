@@ -56,6 +56,9 @@ lib.num_sor.restype = ct.c_int
 lib.num_gauss_seidel.argtypes = [NumCSR, f64, f64, ct.c_double, ct.c_int]
 lib.num_gauss_seidel.restype = ct.c_int
 
+lib.num_cg.argtypes = [NumCSR, f64, f64, ct.c_double, ct.c_int]
+lib.num_cg.restype = ct.c_int
+
 
 # -------- Python wrappers -------------
 
@@ -179,3 +182,18 @@ def gauss_seidel(A, b, x0=None, tol=1e-8, maxit=10_000):
     it = lib.num_gauss_seidel(M, b, x, tol, maxit)
     return x, it
 
+
+
+def cg(A, b, x0=None, tol=1e-8, maxit=10_000):
+    """
+    Solve A x = b with the conjugate gradient method (A must be symmetric positive definite).
+    Returns (x, iterations)
+    iterations = -1: not converged, -2: p^T A p <= 0 (A not SPD).
+    """
+    M = _csr(A)
+    n = M.n
+    b = _vec(b)
+    assert b.shape == (n,)
+    x = np.zeros(n) if x0 is None else np.array(x0, dtype=np.float64)
+    it = lib.num_cg(M, b, x, tol, maxit)
+    return x, it
