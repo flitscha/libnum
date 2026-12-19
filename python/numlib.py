@@ -59,6 +59,9 @@ lib.num_gauss_seidel.restype = ct.c_int
 lib.num_cg.argtypes = [NumCSR, f64, f64, ct.c_double, ct.c_int]
 lib.num_cg.restype = ct.c_int
 
+lib.num_thomas.argtypes = [ct.c_int, f64, f64, f64, f64, f64]
+lib.num_thomas.restype = ct.c_int
+
 
 # -------- Python wrappers -------------
 
@@ -197,3 +200,18 @@ def cg(A, b, x0=None, tol=1e-8, maxit=10_000):
     x = np.zeros(n) if x0 is None else np.array(x0, dtype=np.float64)
     it = lib.num_cg(M, b, x, tol, maxit)
     return x, it
+
+
+def thomas(a, d, c, b):
+    """
+    Solve a tridiagonal system with the Thomas algorithm.
+    d is the diagonal; a and c are the off-diagonals; b is the vector on the RHS.
+    a, d, c may also be scalars (constant diagonals)
+    """
+    b = _vec(b)
+    n = b.size
+    a, d, c = (_vec(np.broadcast_to(v, (n,))) for v in (a, d, c))
+    x = np.empty(n)
+    if lib.num_thomas(n, a, d, c, b, x) == -2:
+        raise ValueError("zero pivot")
+    return x
