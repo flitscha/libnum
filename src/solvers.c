@@ -27,14 +27,7 @@ int num_regular_splitting(const num_csr A, const double *b, double *x, double to
     double b_norm = num_nrm2(A.n, b);
 
     while (error > tol * b_norm && iteration < maxit) {
-        num_spmv(A, x, r); // r = A x
-        double s = 0.0; // s will be ||b - A x||^2
-        #pragma omp parallel for reduction(+ : s) if (A.n > 50000)
-        for (int i = 0; i < A.n; i++) {
-            double r_i = b[i] - r[i];
-            r[i] = r_i; // r[i] = b - A x
-            s += r_i * r_i;
-        }
+        double rr = num_residual(A, x, b, r);
 
         // calculate r = P^{-1} r = P^{-1} (b - A x)
         int e = solve_P(ctx, r);
@@ -44,7 +37,7 @@ int num_regular_splitting(const num_csr A, const double *b, double *x, double to
         }
         num_axpy(A.n, 1.0, r, x); // x = x + r
 
-        error = sqrt(s);
+        error = sqrt(rr);
         iteration++;
     }
     free(r);
@@ -164,15 +157,7 @@ int num_cg(const num_csr A, const double *b, double *x, double tol, int maxit) {
     double *Ap = (double*)malloc(sizeof(double) * A.n);
 
     // calculate the initial residual
-    num_spmv(A, x, r); // r = A x
-    double rr = 0.0; // rr will be ||b - A x||^2
-    // TODO: this pattern was already used twice: write a function for this?
-    #pragma omp parallel for reduction(+ : rr) if (A.n > 50000)
-    for (int i = 0; i < A.n; i++) {
-        double r_i = b[i] - r[i];
-        r[i] = r_i; // r[i] = b - A x
-        rr += r_i * r_i;
-    }
+    double rr = num_residual(A, x, b, r);
 
     // first direction is the residual: p := r
     // TODO: write a copy-function

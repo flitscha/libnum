@@ -5,7 +5,7 @@
 // Sparse Matrix-Vector Multiplication
 // y = A x, where A is in CSR format
 
-void num_spmv(const num_csr matrix, double *x, double *y) {
+void num_spmv(const num_csr matrix, const double *x, double *y) {
     int n = matrix.n;
     const double *data = matrix.data; // array of all non-zero entries of the matrix
     const int *indptr = matrix.indptr; // indices in data, where i-th row of the matrix begins
@@ -85,4 +85,17 @@ void num_upper_spmv(const num_csr A, const double *x, double *y) {
         }
         y[i] = y_i;
     }
+}
+
+// calculates the residual r := b - A x and returns ||r||^2
+double num_residual(const num_csr A, const double *x, const double *b, double *r) {
+    num_spmv(A, x, r); // r = A x
+    double rr = 0;
+    #pragma omp parallel for reduction(+ : rr) if (A.n > 50000)
+    for (int i = 0; i < A.n; i++) {
+        double r_i = b[i] - r[i];
+        r[i] = r_i; // r[i] = b - A x
+        rr += r_i * r_i;
+    }
+    return rr;
 }

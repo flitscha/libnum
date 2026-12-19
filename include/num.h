@@ -22,7 +22,7 @@ typedef struct {
 
 // Sparse Matrix-Vector Multiplication
 // y = A x, A in CSR format (n x n)
-void num_spmv(const num_csr matrix, double *x, double *y);
+void num_spmv(const num_csr matrix, const double *x, double *y);
 
 // extract the diagonal of a matrix in CSR format
 // returns the number of zero-entries
@@ -32,6 +32,9 @@ int num_diag(const num_csr A, double *d);
 // (including the diagonal) in CSR format. Entries above the diagonal are ignored.
 // returns -1, if a diagonal-entry is missing; returns -2, if a diagonal entry is zero.
 int num_lower_solve(const num_csr A, const double *b, double *x);
+
+// calculates the residual r := b - A x and returns ||r||^2
+double num_residual(const num_csr A, const double *x, const double *b, double *r);
 
 // ------------ Iterative solvers (solvers.c) -----------------
 
