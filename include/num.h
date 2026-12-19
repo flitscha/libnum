@@ -11,6 +11,10 @@ void num_axpy(int n, double a, const double *x, double *y);
 // Euclidean norm ||x||_2
 double num_nrm2(int n, const double *x);
 
+// copy x into y
+void num_copy(int n, const double *x, double *y);
+
+
 // ------- Sparse matrices in CSR format (sparse.c) -----------
 
 typedef struct {

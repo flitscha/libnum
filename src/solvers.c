@@ -160,11 +160,7 @@ int num_cg(const num_csr A, const double *b, double *x, double tol, int maxit) {
     double rr = num_residual(A, x, b, r);
 
     // first direction is the residual: p := r
-    // TODO: write a copy-function
-    #pragma omp parallel for if (A.n > 50000)
-    for (int i = 0; i < A.n; i++) {
-        p[i] = r[i];
-    }
+    num_copy(A.n, r, p);
 
     // prepare two norms
     double b_norm = num_nrm2(A.n, b);

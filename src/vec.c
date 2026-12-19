@@ -28,3 +28,12 @@ void num_axpy(int n, double a, const double *x, double *y) {
 double num_nrm2(int n, const double *x) {
     return sqrt(num_dot(n, x, x));
 }
+
+// copy x into y
+void num_copy(int n, const double *x, double *y) {
+    #pragma omp parallel for if (n > 50000)
+    for (int i = 0; i < n; i++) {
+        y[i] = x[i];
+    }
+}
+
