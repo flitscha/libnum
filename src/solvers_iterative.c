@@ -1,4 +1,4 @@
-/* solvers.c - iterative solvers for A x = b (A in CSR format). */
+/* solvers_iterative.c - iterative solvers for A x = b (A in CSR format). */
 #include "num.h"
 #include <math.h>
 #include <stdlib.h>

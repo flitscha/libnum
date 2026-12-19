@@ -14,7 +14,6 @@ double num_nrm2(int n, const double *x);
 // copy x into y
 void num_copy(int n, const double *x, double *y);
 
-
 // ------- Sparse matrices in CSR format (sparse.c) -----------
 
 typedef struct {
@@ -40,7 +39,7 @@ int num_lower_solve(const num_csr A, const double *b, double *x);
 // calculates the residual r := b - A x and returns ||r||^2
 double num_residual(const num_csr A, const double *x, const double *b, double *r);
 
-// ------------ Iterative solvers (solvers.c) -----------------
+// ------------ Iterative solvers (solvers_iterative.c) -----------------
 
 // the following functions all return the number of iterations. If not converged, -1 is returned.
 // -2 is returned, if the matrix cannot be inverted.
@@ -59,3 +58,11 @@ int num_gauss_seidel(const num_csr A, const double *b, double *x, double tol, in
 // returns the number of iterations, -1 if not converged, -2 if p^T A p <= 0 (A not SPD)
 int num_cg(const num_csr A, const double *b, double *x, double tol, int maxit);
 
+// ---------------- direct solvers (solvers_direct.c) --------------------------
+
+// Solve a tridiagonal system.
+// d is the diagonal; a and c are the off-diagonals; b is the vector on the RHS.
+// The result is written into x.
+// Returns -2, if a pivot is zero; otherwise 0.
+int num_thomas(int n, const double *a, const double *d, const double *c, const double *b,
+               double *x);

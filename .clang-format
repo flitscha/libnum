@@ -7,3 +7,7 @@ IndentPPDirectives: Leave
 # Do not align trailing // comments into a column.
 AlignTrailingComments:
   Kind: Never
+# Allow short statements on one line, e.g. `if (x == 0) return -2;`
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: true
+AllowShortBlocksOnASingleLine: Always
