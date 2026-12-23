@@ -66,3 +66,11 @@ int num_cg(const num_csr A, const double *b, double *x, double tol, int maxit);
 // Returns -2, if a pivot is zero; otherwise 0.
 int num_thomas(int n, const double *a, const double *d, const double *c, const double *b,
                double *x);
+
+// --------------- assemble linear systems ----------------------------
+
+void num_poisson_2d_csr(int m, int *indptr, int *indices, double *data);
+
+void num_poisson_2d_rhs(int m, double h, const double *f, const double *g_bottom,
+                        const double *g_top, const double *g_left, const double *g_right,
+                        double *b);
