@@ -54,4 +54,19 @@ void num_poisson_2d_csr(int m, int *indptr, int *indices, double *data) {
 
 void num_poisson_2d_rhs(int m, double h, const double *f, const double *g_bottom,
                         const double *g_top, const double *g_left, const double *g_right,
-                        double *b) {}
+                        double *b) {
+    // saves the RHS of the 2d poisson system into b. (m*m vector)
+    // The g-arrays for the boundary conditions have length m (corners are not needed)
+    for (int i = 0; i < m*m; i++) {
+        b[i] = h * h * f[i];
+    }
+
+    // add boundary condition for the edge-values
+    for (int i = 0; i < m; i++) {
+        b[i] += g_bottom[i];
+        b[m * (m-1) + i] += g_top[i];
+        b[m * i] += g_left[i];
+        b[i * m + m - 1] += g_right[i];
+        // note, that the corners are incremented twice.
+    }
+}

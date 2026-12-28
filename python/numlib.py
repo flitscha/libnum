@@ -62,6 +62,15 @@ lib.num_cg.restype = ct.c_int
 lib.num_thomas.argtypes = [ct.c_int, f64, f64, f64, f64, f64]
 lib.num_thomas.restype = ct.c_int
 
+lib.num_poisson_2d_nnz.argtypes = [ct.c_int]
+lib.num_poisson_2d_nnz.restype = ct.c_int
+
+lib.num_poisson_2d_csr.argtypes = [ct.c_int, i32, i32, f64]
+lib.num_poisson_2d_csr.restype = None
+
+lib.num_poisson_2d_rhs.argtypes = [ct.c_int, ct.c_double, f64, f64, f64, f64, f64, f64]
+lib.num_poisson_2d_rhs.restype = None
+
 
 # -------- Python wrappers -------------
 
@@ -93,8 +102,25 @@ def norm2(x):
     return lib.num_nrm2(x.size, x)
 
 
+def _make_csr(n, indptr, indices, data):
+    """Wrap three numpy arrays (int32, int32, float64) as a NumCSR."""
+    M = NumCSR(
+        n,
+        indptr.ctypes.data_as(ct.POINTER(ct.c_int)),
+        indices.ctypes.data_as(ct.POINTER(ct.c_int)),
+        data.ctypes.data_as(ct.POINTER(ct.c_double)),
+    )
+    M.arrays = (indptr, indices, data)  # the struct only points into these arrays: keep them alive
+    return M
+
+
 def _csr(A):
-    """Build a NumCSR view of a square scipy CSR matrix (no copy if dtypes already fit)."""
+    """
+    Return A as NumCSR. A is either a NumCSR already (e.g. from poisson_2d),
+    or a square scipy CSR matrix (no copy if dtypes already fit).
+    """
+    if isinstance(A, NumCSR):
+        return A
     n = A.shape[0]
     assert A.shape == (n, n) and A.format == "csr"
     # The C code relies on sorted column indices within each row (e.g. num_lower_solve).
@@ -102,15 +128,7 @@ def _csr(A):
         A = A.sorted_indices()
     indptr = np.ascontiguousarray(A.indptr, dtype=np.int32)
     indices = np.ascontiguousarray(A.indices, dtype=np.int32)
-    data = _vec(A.data)
-    M = NumCSR(
-        n,
-        indptr.ctypes.data_as(ct.POINTER(ct.c_int)),
-        indices.ctypes.data_as(ct.POINTER(ct.c_int)),
-        data.ctypes.data_as(ct.POINTER(ct.c_double)),
-    )
-    M._keep_alive = (indptr, indices, data)  # the struct only points into these arrays
-    return M
+    return _make_csr(n, indptr, indices, _vec(A.data))
 
 
 def spmv(A, x):
@@ -215,3 +233,28 @@ def thomas(a, d, c, b):
     if lib.num_thomas(n, a, d, c, b, x) == -2:
         raise ValueError("zero pivot")
     return x
+
+
+def poisson_2d(f, h, g_bottom=0, g_top=0, g_left=0, g_right=0):
+    """
+    Assemble the 5-point system A u = b for -(u_xx + u_yy) = f on a square with m*m inner points.
+    f: (m, m) array with f[j, i] = f(x_i, y_j), so j = 0 is the bottom row of the grid.
+    g_*: boundary values at the m inner points of each side (arrays of length m or scalars).
+    Returns (A, b), A as NumCSR (A.arrays = (indptr, indices, data)).
+    The solution u.reshape(m, m) is ordered like f.
+    """
+    f = _vec(f)
+    m = f.shape[0]
+    assert f.shape == (m, m)
+    sides = [_vec(np.broadcast_to(g, (m,))) for g in (g_bottom, g_top, g_left, g_right)]
+
+    nnz = lib.num_poisson_2d_nnz(m)
+    indptr = np.empty(m * m + 1, dtype=np.int32)
+    indices = np.empty(nnz, dtype=np.int32)
+    data = np.empty(nnz)
+    lib.num_poisson_2d_csr(m, indptr, indices, data)
+
+    b = np.empty(m * m)
+    lib.num_poisson_2d_rhs(m, h, f.ravel(), *sides, b)
+    return _make_csr(m * m, indptr, indices, data), b
+
