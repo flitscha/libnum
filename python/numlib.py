@@ -62,13 +62,13 @@ lib.num_cg.restype = ct.c_int
 lib.num_thomas.argtypes = [ct.c_int, f64, f64, f64, f64, f64]
 lib.num_thomas.restype = ct.c_int
 
-lib.num_poisson_2d_nnz.argtypes = [ct.c_int]
+lib.num_poisson_2d_nnz.argtypes = [ct.c_int, ct.c_int]
 lib.num_poisson_2d_nnz.restype = ct.c_int
 
-lib.num_poisson_2d_csr.argtypes = [ct.c_int, i32, i32, f64]
+lib.num_poisson_2d_csr.argtypes = [ct.c_int, ct.c_int, ct.c_double, ct.c_double, i32, i32, f64]
 lib.num_poisson_2d_csr.restype = None
 
-lib.num_poisson_2d_rhs.argtypes = [ct.c_int, ct.c_double, f64, f64, f64, f64, f64, f64]
+lib.num_poisson_2d_rhs.argtypes = [ct.c_int, ct.c_int, ct.c_double, ct.c_double] + 6 * [f64]
 lib.num_poisson_2d_rhs.restype = None
 
 
@@ -235,26 +235,50 @@ def thomas(a, d, c, b):
     return x
 
 
-def poisson_2d(f, h, g_bottom=0, g_top=0, g_left=0, g_right=0):
+def poisson_2d(f, hx, hy, g_bottom=0, g_top=0, g_left=0, g_right=0):
     """
-    Assemble the 5-point system A u = b for -(u_xx + u_yy) = f on a square with m*m inner points.
-    f: (m, m) array with f[j, i] = f(x_i, y_j), so j = 0 is the bottom row of the grid.
-    g_*: boundary values at the m inner points of each side (arrays of length m or scalars).
+    Assemble the 5-point system A u = b for -(u_xx + u_yy) = f on a rectangle.
+    f: (my, mx) array with f[j, i] = f(x_i, y_j) at the inner points, j = 0 is the bottom row.
+    g_*: boundary values at the inner points of each side (arrays or scalars).
     Returns (A, b), A as NumCSR (A.arrays = (indptr, indices, data)).
-    The solution u.reshape(m, m) is ordered like f.
+    The solution u.reshape(my, mx) is ordered like f.
     """
     f = _vec(f)
-    m = f.shape[0]
-    assert f.shape == (m, m)
-    sides = [_vec(np.broadcast_to(g, (m,))) for g in (g_bottom, g_top, g_left, g_right)]
+    my, mx = f.shape
+    g_bottom, g_top = (_vec(np.broadcast_to(g, (mx,))) for g in (g_bottom, g_top))
+    g_left, g_right = (_vec(np.broadcast_to(g, (my,))) for g in (g_left, g_right))
 
-    nnz = lib.num_poisson_2d_nnz(m)
-    indptr = np.empty(m * m + 1, dtype=np.int32)
+    nnz = lib.num_poisson_2d_nnz(mx, my)
+    indptr = np.empty(mx * my + 1, dtype=np.int32)
     indices = np.empty(nnz, dtype=np.int32)
     data = np.empty(nnz)
-    lib.num_poisson_2d_csr(m, indptr, indices, data)
+    lib.num_poisson_2d_csr(mx, my, hx, hy, indptr, indices, data)
 
-    b = np.empty(m * m)
-    lib.num_poisson_2d_rhs(m, h, f.ravel(), *sides, b)
-    return _make_csr(m * m, indptr, indices, data), b
+    b = np.empty(mx * my)
+    lib.num_poisson_2d_rhs(mx, my, hx, hy, f.ravel(), g_bottom, g_top, g_left, g_right, b)
+    return _make_csr(mx * my, indptr, indices, data), b
+
+
+def solve_poisson_2d(f, g, mx, my, x_range=(0, 1), y_range=(0, 1), solver=cg, tol=1e-10,
+                     maxit=100_000):
+    """
+    Solve -(u_xx + u_yy) = f on the rectangle x_range x y_range with u = g on the boundary,
+    using mx*my inner points.
+    f, g: functions of (x, y).
+    solver: cg (default), gauss_seidel, sor or jacobi.
+    Returns (X, Y, u), three (my, mx) arrays with u[j, i] = u(x_i, y_j).
+    """
+    x0, x1 = x_range
+    y0, y1 = y_range
+    hx = (x1 - x0) / (mx + 1)
+    hy = (y1 - y0) / (my + 1)
+    x = x0 + np.arange(1, mx + 1) * hx
+    y = y0 + np.arange(1, my + 1) * hy
+    X, Y = np.meshgrid(x, y)
+    F = np.broadcast_to(f(X, Y), (my, mx))  # f may also return a constant
+    A, b = poisson_2d(F, hx, hy, g(x, y0), g(x, y1), g(x0, y), g(x1, y))
+    u, iterations = solver(A, b, tol=tol, maxit=maxit)
+    if iterations < 0:
+        raise RuntimeError("the linear solver did not converge")
+    return X, Y, u.reshape(my, mx)
 
