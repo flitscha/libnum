@@ -62,6 +62,12 @@ lib.num_cg.restype = ct.c_int
 lib.num_thomas.argtypes = [ct.c_int, f64, f64, f64, f64, f64]
 lib.num_thomas.restype = ct.c_int
 
+lib.num_fd_weights.argtypes = [ct.c_int, i32, ct.c_int, f64]
+lib.num_fd_weights.restype = ct.c_int
+
+lib.num_fd_matrix_1d.argtypes = [ct.c_int, ct.c_double, ct.c_int, ct.c_int, i32, i32, f64]
+lib.num_fd_matrix_1d.restype = ct.c_int
+
 lib.num_poisson_2d_nnz.argtypes = [ct.c_int, ct.c_int]
 lib.num_poisson_2d_nnz.restype = ct.c_int
 
@@ -233,6 +239,34 @@ def thomas(a, d, c, b):
     if lib.num_thomas(n, a, d, c, b, x) == -2:
         raise ValueError("zero pivot")
     return x
+
+
+def fd_weights(offsets, k):
+    """
+    Weights w of the finite difference formula u^(k)(x) = sum_j w[j] u(x + offsets[j] h) / h^k.
+    Example: fd_weights([-1, 0, 1], 2) gives [1, -2, 1].
+    """
+    offsets = np.array(offsets, dtype=np.int32)
+    w = np.empty(offsets.size)
+    if lib.num_fd_weights(offsets.size, offsets, k, w) != 0:
+        raise ValueError("the offsets must be distinct, and more than k")
+    return w
+
+
+def fd_matrix_1d(m, h, k, order=2):
+    """
+    Matrix of the k-th derivative on a 1d grid with m inner points, error O(h^order).
+    It has m lines (inner points) and m+2 columns (all points, including the boundary).
+    Returns the CSR arrays (indptr, indices, data).
+    """
+    size = m * (order + k)  # upper bound for the number of entries
+    indptr = np.empty(m + 1, dtype=np.int32)
+    indices = np.empty(size, dtype=np.int32)
+    data = np.empty(size)
+    if lib.num_fd_matrix_1d(m, h, k, order, indptr, indices, data) != 0:
+        raise ValueError("order must be even, and the grid needs at least order + k points")
+    nnz = indptr[m]
+    return indptr, indices[:nnz], data[:nnz]
 
 
 def poisson_2d(f, hx, hy, g_bottom=0, g_top=0, g_left=0, g_right=0):

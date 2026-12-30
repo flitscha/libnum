@@ -73,6 +73,25 @@ int num_thomas(int n, const double *a, const double *d, const double *c, const d
 // Returns -2, if A is singular, otherwise 0.
 int num_gauss_inplace(int n, double *A, double *x);
 
+
+// --------------- finite differences (finite_differences.c) ----------------------------
+
+// Weights of a finite difference formula for the k-th derivative:
+//      u^(k)(x) = sum_j w[j] u(x + offsets[j] h) / h^k
+// The n offsets can be any distinct integers.
+// The order is n - k (at least). Returns -2 if two offsets are equal (or k >= n), otherwise 0.
+int num_fd_weights(int n, const int *offsets, int k, double *w);
+
+// Matrix of the k-th derivative in 1d, with error O(h^order), order = 2, 4, 6, ...
+// The grid has the points 0, ..., m+1, where 0 and m+1 are the boundary. The matrix has m lines
+// (inner points) and m+2 columns (all points), and is saved in CSR format.
+// Central formulas are used where they fit, one-sided formulas next to the boundary.
+// indptr has length m+1. For indices and data, m*(order+k) entries are always enough;
+// indptr[m] is the actual number.
+// Returns -1 if the order is not even, or the grid has too few points; otherwise 0.
+int num_fd_matrix_1d(int m, double h, int k, int order, int *indptr, int *indices, double *data);
+
+
 // --------------- assemble linear systems (assemble.c) ----------------------------
 
 // 2d poisson equation -(u_xx + u_yy) = f on a rectangle, 5-point formula, mx*my inner points.
