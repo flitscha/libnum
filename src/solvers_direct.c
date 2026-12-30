@@ -1,5 +1,6 @@
 // solvers_direct.c - direct solvers for A x = b
 #include "num.h"
+#include <math.h>
 #include <stdlib.h>
 
 // Solve a tridiagonal system.
@@ -37,3 +38,49 @@ int num_thomas(int n, const double *a, const double *d, const double *c, const d
     free(d_aux);
     return 0;
 }
+
+static void swap(double *a, double *b) {
+    double tmp = *a;
+    *a = *b;
+    *b = tmp;
+}
+
+// Solve a small dense system A x = b by gauss elimination with pivoting
+// A is saved line by line: A[i*n + j].
+// x contains b at the beginning, and the solution at the end. A is overwritten.
+// Returns -2, if A is singular, otherwise 0.
+int num_gauss_inplace(int n, double *A, double *x) {
+    // first loop: elimination
+    for (int col = 0; col < n; col++) {
+        // find the line with the largest entry in this column
+        int p = col;
+        for (int i = col + 1; i < n; i++) {
+            if (fabs(A[i * n + col]) > fabs(A[p * n + col])) p = i;
+        }
+        if (A[p * n + col] == 0) return -2;
+        // swap it with line col
+        if (p != col) {
+            for (int j = 0; j < n; j++) swap(&A[col * n + j], &A[p * n + j]);
+            swap(&x[col], &x[p]);
+        }
+
+        // subtract line col from all lines below
+        for (int i = col + 1; i < n; i++) {
+            double factor = A[i * n + col] / A[col * n + col];
+            for (int j = col; j < n; j++) {
+                A[i * n + j] -= factor * A[col * n + j];
+            }
+            x[i] -= factor * x[col];
+        }
+    }
+
+    // second loop: calculate x from bottom to top
+    for (int i = n - 1; i >= 0; i--) {
+        for (int j = i + 1; j < n; j++) {
+            x[i] -= A[i * n + j] * x[j];
+        }
+        x[i] /= A[i * n + i];
+    }
+    return 0;
+}
+

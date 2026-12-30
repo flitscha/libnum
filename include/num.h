@@ -67,6 +67,12 @@ int num_cg(const num_csr A, const double *b, double *x, double tol, int maxit);
 int num_thomas(int n, const double *a, const double *d, const double *c, const double *b,
                double *x);
 
+// Solve a small dense system A x = b by gauss elimination with pivoting.
+// A is saved line by line: A[i*n + j].
+// x contains b at the beginning, and the solution at the end. A is overwritten.
+// Returns -2, if A is singular, otherwise 0.
+int num_gauss_inplace(int n, double *A, double *x);
+
 // --------------- assemble linear systems (assemble.c) ----------------------------
 
 // 2d poisson equation -(u_xx + u_yy) = f on a rectangle, 5-point formula, mx*my inner points.
