@@ -62,6 +62,9 @@ lib.num_cg.restype = ct.c_int
 lib.num_thomas.argtypes = [ct.c_int, f64, f64, f64, f64, f64]
 lib.num_thomas.restype = ct.c_int
 
+lib.num_gauss_inplace.argtypes = [ct.c_int, f64, f64]
+lib.num_gauss_inplace.restype = ct.c_int
+
 lib.num_fd_weights.argtypes = [ct.c_int, i32, ct.c_int, f64]
 lib.num_fd_weights.restype = ct.c_int
 
@@ -238,6 +241,17 @@ def thomas(a, d, c, b):
     x = np.empty(n)
     if lib.num_thomas(n, a, d, c, b, x) == -2:
         raise ValueError("zero pivot")
+    return x
+
+
+def gauss(A, b):
+    """Solve A x = b for a small dense matrix A (2d array). A and b are not changed."""
+    x = np.array(b, dtype=np.float64)
+    n = x.size
+    A = np.array(A, dtype=np.float64) # copy, because C overwrites it
+    assert A.shape == (n, n)
+    if lib.num_gauss_inplace(n, A.ravel(), x) != 0:
+        raise ValueError("the matrix is singular")
     return x
 
 
