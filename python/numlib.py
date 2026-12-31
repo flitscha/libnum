@@ -83,15 +83,6 @@ lib.num_fd_matrix.restype = ct.c_int
 lib.num_insert_known.argtypes = [NumCSR, f64, i32, f64, i32, i32, f64, f64]
 lib.num_insert_known.restype = ct.c_int
 
-lib.num_poisson_2d_nnz.argtypes = [ct.c_int, ct.c_int]
-lib.num_poisson_2d_nnz.restype = ct.c_int
-
-lib.num_poisson_2d_csr.argtypes = [ct.c_int, ct.c_int, ct.c_double, ct.c_double, i32, i32, f64]
-lib.num_poisson_2d_csr.restype = None
-
-lib.num_poisson_2d_rhs.argtypes = [ct.c_int, ct.c_int, ct.c_double, ct.c_double] + 6 * [f64]
-lib.num_poisson_2d_rhs.restype = None
-
 
 # -------- Python wrappers -------------
 
@@ -137,7 +128,7 @@ def _make_csr(n, indptr, indices, data):
 
 def _csr(A):
     """
-    Return A as NumCSR. A is either a NumCSR already (e.g. from poisson_2d),
+    Return A as NumCSR. A is either a NumCSR already (e.g. from fd_matrix),
     or a square scipy CSR matrix (no copy if dtypes already fit).
     """
     if isinstance(A, NumCSR):
@@ -327,6 +318,7 @@ def fd_matrix(m, h, axis, k, order=2):
     m: number of inner points in each direction, e.g. (mx, my).
     h: step size in direction axis.
     One line and one column per grid point. The lines of all boundary points are empty.
+    The points are numbered in lexicographic order, like the numpy array u[i, j] = u(x_i, y_j).
     Returns a NumCSR.
     """
     m = np.array(m, dtype=np.int32)
@@ -356,50 +348,57 @@ def insert_known(L, f, known, u):
     return _make_csr(n, indptr, indices, data), b
 
 
-def poisson_2d(f, hx, hy, g_bottom=0, g_top=0, g_left=0, g_right=0):
+def pde_matrix(equation, m, h, order=2):
     """
-    Assemble the 5-point system A u = b for -(u_xx + u_yy) = f on a rectangle.
-    f: (my, mx) array with f[j, i] = f(x_i, y_j) at the inner points, j = 0 is the bottom row.
-    g_*: boundary values at the inner points of each side (arrays or scalars).
-    Returns (A, b), A as NumCSR (A.arrays = (indptr, indices, data)).
-    The solution u.reshape(my, mx) is ordered like f.
+    returns the Matrix L that approximates the differencial operator of the given equation.
+    equation: the keys are the derivatives ("x", "xx", "y", "yy", ...), the values are numbers.
+    (Attention: mixed derivatives are not yet supported)
+    m, h: number of inner points and step size in each direction, e.g. (mx, my) and (hx, hy).
     """
-    f = _vec(f)
-    my, mx = f.shape
-    g_bottom, g_top = (_vec(np.broadcast_to(g, (mx,))) for g in (g_bottom, g_top))
-    g_left, g_right = (_vec(np.broadcast_to(g, (my,))) for g in (g_left, g_right))
-
-    nnz = lib.num_poisson_2d_nnz(mx, my)
-    indptr = np.empty(mx * my + 1, dtype=np.int32)
-    indices = np.empty(nnz, dtype=np.int32)
-    data = np.empty(nnz)
-    lib.num_poisson_2d_csr(mx, my, hx, hy, indptr, indices, data)
-
-    b = np.empty(mx * my)
-    lib.num_poisson_2d_rhs(mx, my, hx, hy, f.ravel(), g_bottom, g_top, g_left, g_right, b)
-    return _make_csr(mx * my, indptr, indices, data), b
+    n = int(np.prod(np.array(m) + 2))
+    # start with an empty matrix, and add one derivative after the other
+    L = _make_csr(n, np.zeros(n + 1, dtype=np.int32), np.zeros(0, dtype=np.int32), np.zeros(0))
+    for name, factor in equation.items():
+        if name not in ["x" * len(name), "y" * len(name), "z" * len(name)]:
+            raise ValueError("unknown derivative: " + name)
+        axis = "xyz".index(name[0]) # 0,1 or 2
+        D = fd_matrix(m, h[axis], axis, len(name), order)
+        L = csr_add(1, L, factor, D)
+    return L
 
 
-def solve_poisson_2d(f, g, mx, my, x_range=(0, 1), y_range=(0, 1), solver=cg, tol=1e-10,
-                     maxit=100_000):
+def solve_pde(equation, f, g, box, m, order=2, solver=bicgstab, tol=1e-12, maxit=100_000):
     """
-    Solve -(u_xx + u_yy) = f on the rectangle x_range x y_range with u = g on the boundary,
-    using mx*my inner points.
-    f, g: functions of (x, y).
-    solver: cg (default), gauss_seidel, sor or jacobi.
-    Returns (X, Y, u), three (my, mx) arrays with u[j, i] = u(x_i, y_j).
+    Solve a linear pde in 1d, 2d or 3d, with u = g on the boundary.
+    Example: -(u_xx + u_yy) = f for 0 < x < 2, 0 < y < 1, with 40 * 20 inner points:
+        X, Y, u = solve_pde({"xx": -1, "yy": -1}, f, g, [(0, 2), (0, 1)], (40, 20), order=4)
+
+    equation: left-hand side, see pde_matrix.
+    f, g: functions of x, or (x, y), or (x, y, z).
+    Returns the coordinates and u at all grid points, in 2d with u[i, j] = u(x_i, y_j).
     """
-    x0, x1 = x_range
-    y0, y1 = y_range
-    hx = (x1 - x0) / (mx + 1)
-    hy = (y1 - y0) / (my + 1)
-    x = x0 + np.arange(1, mx + 1) * hx
-    y = y0 + np.arange(1, my + 1) * hy
-    X, Y = np.meshgrid(x, y)
-    F = np.broadcast_to(f(X, Y), (my, mx))  # f may also return a constant
-    A, b = poisson_2d(F, hx, hy, g(x, y0), g(x, y1), g(x0, y), g(x1, y))
-    u, iterations = solver(A, b, tol=tol, maxit=maxit)
+    dim = len(box)
+
+    # create the grid
+    lines = [np.linspace(box[a][0], box[a][1], m[a] + 2) for a in range(dim)]
+    h = [line[1] - line[0] for line in lines]
+    grid = np.meshgrid(*lines, indexing="ij")
+    shape = grid[0].shape
+
+    # u is known on the boundary
+    known = np.full(shape, True)
+    known[(slice(1, -1),) * dim] = False # inner points
+    u = np.where(known, g(*grid), 0.0)
+
+    # linear system for the inner points
+    L = pde_matrix(equation, m, h, order)
+    F = np.broadcast_to(f(*grid), shape) # f may also return a constant
+    A, b = insert_known(L, F.ravel(), known.ravel(), u.ravel()) # ravel() flattens the array
+
+    # solve it
+    v, iterations = solver(A, b, tol=tol, maxit=maxit)
     if iterations < 0:
         raise RuntimeError("the linear solver did not converge")
-    return X, Y, u.reshape(my, mx)
+    u[~known] = v
+    return *grid, u
 

@@ -108,7 +108,7 @@ int num_fd_matrix(int dim, const int *m, double h, int axis, int k, int order, i
     int n = 1;
     int stride = 1;
     for (int a = 0; a < dim; a++) {
-        if (a < axis) stride *= (m[a] + 2);
+        if (a > axis) stride *= (m[a] + 2);
         n *= (m[a] + 2);
     }
 
@@ -117,11 +117,11 @@ int num_fd_matrix(int dim, const int *m, double h, int axis, int k, int order, i
     for (int p = 0; p < n && !error; p++) { // p is the number of a grid point
         indptr[p] = pos;
 
-        // calculate the position of p in every direction.
+        // calculate the position of p in every direction. The last direction is numbered first.
         int remaining = p;
         int boundary = 0; // 0 or 1
         int i = 0; // position along axis
-        for (int a = 0; a < dim; a++) {
+        for (int a = dim - 1; a >= 0; a--) {
             int position = remaining % (m[a] + 2);
             remaining /= (m[a] + 2);
             if (position == 0 || position == m[a] + 1) boundary = 1;

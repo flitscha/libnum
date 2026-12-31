@@ -121,20 +121,3 @@ int num_fd_matrix(int dim, const int *m, double h, int axis, int k, int order, i
 // Returns the number of unknowns.
 int num_insert_known(const num_csr L, const double *f, const int *known, const double *u,
                      int *indptr, int *indices, double *data, double *b);
-
-// 2d poisson equation -(u_xx + u_yy) = f on a rectangle, 5-point formula, mx*my inner points.
-// Unknown k = j*mx + i belongs to the point (x_i, y_j); j = 0 is the bottom row.
-// hx, hy are the step sizes.
-
-// number of nonzero entries of the matrix (= length of indices and data)
-int num_poisson_2d_nnz(int mx, int my);
-
-// matrix in CSR format; indptr has length mx*my + 1
-void num_poisson_2d_csr(int mx, int my, double hx, double hy, int *indptr, int *indices,
-                        double *data);
-
-// right-hand side b (length mx*my). f has the same order as the unknowns.
-// g_bottom, g_top (length mx) and g_left, g_right (length my) are the boundary values.
-void num_poisson_2d_rhs(int mx, int my, double hx, double hy, const double *f,
-                        const double *g_bottom, const double *g_top, const double *g_left,
-                        const double *g_right, double *b);
