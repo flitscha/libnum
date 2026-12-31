@@ -44,6 +44,9 @@ class NumCSR(ct.Structure):
 lib.num_spmv.argtypes = [NumCSR, f64, f64]
 lib.num_spmv.restype = None
 
+lib.num_csr_add.argtypes = [ct.c_double, NumCSR, ct.c_double, NumCSR, i32, i32, f64]
+lib.num_csr_add.restype = None
+
 lib.num_lower_solve.argtypes = [NumCSR, f64, f64]
 lib.num_lower_solve.restype = ct.c_int
 
@@ -73,6 +76,9 @@ lib.num_fd_weights.restype = ct.c_int
 
 lib.num_fd_matrix_1d.argtypes = [ct.c_int, ct.c_double, ct.c_int, ct.c_int, i32, i32, f64]
 lib.num_fd_matrix_1d.restype = ct.c_int
+
+lib.num_fd_matrix.argtypes = [ct.c_int, i32, ct.c_double, ct.c_int, ct.c_int, ct.c_int, i32, i32, f64]
+lib.num_fd_matrix.restype = ct.c_int
 
 lib.num_insert_known.argtypes = [NumCSR, f64, i32, f64, i32, i32, f64, f64]
 lib.num_insert_known.restype = ct.c_int
@@ -154,6 +160,18 @@ def spmv(A, x):
     y = np.empty(M.n)
     lib.num_spmv(M, x, y)
     return y
+
+
+def csr_add(a, A, b, B):
+    """Return the matrix a*A + b*B (a, b: numbers)."""
+    A, B = _csr(A), _csr(B)
+    assert A.n == B.n
+    size = A.indptr[A.n] + B.indptr[B.n]  # upper bound for the number of entries
+    indptr = np.empty(A.n + 1, dtype=np.int32)
+    indices = np.empty(size, dtype=np.int32)
+    data = np.empty(size)
+    lib.num_csr_add(a, A, b, B, indptr, indices, data)
+    return _make_csr(A.n, indptr, indices, data)
 
 
 def jacobi(A, b, x0=None, tol=1e-8, maxit=10_000):
@@ -301,6 +319,25 @@ def fd_matrix_1d(m, h, k, order=2):
     if lib.num_fd_matrix_1d(m, h, k, order, indptr, indices, data) != 0:
         raise ValueError("order must be even, and the grid needs at least order + k points")
     return _make_csr(m + 2, indptr, indices, data)
+
+
+def fd_matrix(m, h, axis, k, order=2):
+    """
+    Matrix of the k-th derivative in one direction (axis = 0, 1, 2 for x, y, z).
+    m: number of inner points in each direction, e.g. (mx, my).
+    h: step size in direction axis.
+    One line and one column per grid point. The lines of all boundary points are empty.
+    Returns a NumCSR.
+    """
+    m = np.array(m, dtype=np.int32)
+    n = int(np.prod(m + 2))  # number of grid points
+    size = int(np.prod(m)) * (order + k)  # upper bound for the number of entries
+    indptr = np.empty(n + 1, dtype=np.int32)
+    indices = np.empty(size, dtype=np.int32)
+    data = np.empty(size)
+    if lib.num_fd_matrix(m.size, m, h, axis, k, order, indptr, indices, data) != 0:
+        raise ValueError("order must be even, and the grid needs at least order + k points")
+    return _make_csr(n, indptr, indices, data)
 
 
 def insert_known(L, f, known, u):

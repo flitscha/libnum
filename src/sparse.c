@@ -99,3 +99,37 @@ double num_residual(const num_csr A, const double *x, const double *b, double *r
     }
     return rr;
 }
+
+// C := a*A + b*B, all matrices in CSR format
+void num_csr_add(double a, const num_csr A, double b, const num_csr B, int *indptr, int *indices,
+                 double *data) {
+    int pos = 0; // write-position for indices and data
+    for (int i = 0; i < A.n; i++) {
+        indptr[i] = pos;
+
+        // The columns of each line are sorted. We go through line i of A and B at the same time,
+        // and always take the smallest column that is left.
+        int k = A.indptr[i]; // position in A
+        int l = B.indptr[i]; // position in B
+        while (k < A.indptr[i + 1] || l < B.indptr[i + 1]) {
+            // next column of A and B (or n, if this line is finished)
+            int column_A = (k < A.indptr[i + 1]) ? A.indices[k] : A.n;
+            int column_B = (l < B.indptr[i + 1]) ? B.indices[l] : B.n;
+            int column = (column_A < column_B) ? column_A : column_B;
+
+            double value = 0.0;
+            if (column_A == column) {
+                value += a * A.data[k];
+                k++;
+            }
+            if (column_B == column) {
+                value += b * B.data[l];
+                l++;
+            }
+            indices[pos] = column;
+            data[pos] = value;
+            pos++;
+        }
+    }
+    indptr[A.n] = pos;
+}

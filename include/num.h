@@ -39,6 +39,11 @@ int num_lower_solve(const num_csr A, const double *b, double *x);
 // calculates the residual r := b - A x and returns ||r||^2
 double num_residual(const num_csr A, const double *x, const double *b, double *r);
 
+// C := a*A + b*B, all matrices in CSR format witz same size n
+// indptr has length n+1. For indices and data, (entries of A) + (entries of B) are always enough.
+void num_csr_add(double a, const num_csr A, double b, const num_csr B, int *indptr, int *indices,
+                 double *data);
+
 // ------------ Iterative solvers (solvers_iterative.c) -----------------
 
 // the following functions all return the number of iterations. If not converged, -1 is returned.
