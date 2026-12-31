@@ -78,7 +78,6 @@ int num_thomas(int n, const double *a, const double *d, const double *c, const d
 // Returns -2, if A is singular, otherwise 0.
 int num_gauss_inplace(int n, double *A, double *x);
 
-
 // --------------- finite differences (finite_differences.c) ----------------------------
 
 // Weights of a finite difference formula for the k-th derivative:
@@ -96,6 +95,17 @@ int num_fd_weights(int n, const int *offsets, int k, double *w);
 // Returns -1 if the order is not even, or the grid has too few points; otherwise 0.
 int num_fd_matrix_1d(int m, double h, int k, int order, int *indptr, int *indices, double *data);
 
+/*
+Matrix of the k-th derivative in one direction (axis = 0, 1, 2, ...), on a grid in 'dim' dimensions.
+m[a] is the number of inner points in direction a; h is the step size in direction 'axis'.
+The points are numbered in lexicographic order.
+One line and one column per grid point. The lines of all boundary points are empty.
+indptr has length n+1 with n = (m[0]+2) * (m[1]+2) * ...
+For indices and data, m[0] * m[1] * ... * (order+k) entries are always enough.
+Returns -1 if the order is not even, or the grid has too few points; otherwise 0.
+*/
+int num_fd_matrix(int dim, const int *m, double h, int axis, int k, int order, int *indptr,
+                  int *indices, double *data);
 
 // --------------- assemble linear systems (assemble.c) ----------------------------
 

@@ -69,3 +69,21 @@ Applies such a formula at every inner point: (matrix) · (values of $u$ on the g
 ```
 
 The one-sided lines make the matrix unsymmetric, so CG is not suitable for order > 2.
+
+
+# Derivative matrix in 2d and 3d
+
+Code: `num_fd_matrix` in `src/finite_differences.c`
+
+A derivative in $x$-direction only uses neighbours in $x$-direction, so we can reuse the lines of the 1d matrix. Only the column numbers change.
+
+**Example:** a grid with 5 × 4 points. The neighbours of point 7 are 6, 8 (in $x$) and 2, 12 (in $y$).
+
+```
+15 16 17 18 19
+10 11 12 13 14
+ 5  6  7  8  9
+ 0  1  2  3  4
+```
+
+One step in $x$-direction changes the number by 1, one step in $y$-direction by 5 (the *stride*).

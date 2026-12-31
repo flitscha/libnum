@@ -92,3 +92,55 @@ int num_fd_matrix_1d(int m, double h, int k, int order, int *indptr, int *indice
     free(w_central);
     return 0;
 }
+
+// Matrix of the k-th derivative in one direction, on a grid with arbitrary dimension
+int num_fd_matrix(int dim, const int *m, double h, int axis, int k, int order, int *indptr,
+                  int *indices, double *data) {
+    // The derivative in x-direction only uses neighbours in x-direction.
+    // So we calculate the 1d matrix for this direction, and copy its lines to the right places.
+    int size = m[axis] * (order + k);
+    int *indptr_1d = (int *)malloc(sizeof(int) * (m[axis] + 3));
+    int *indices_1d = (int *)malloc(sizeof(int) * size);
+    double *data_1d = (double *)malloc(sizeof(double) * size);
+    int error = num_fd_matrix_1d(m[axis], h, k, order, indptr_1d, indices_1d, data_1d);
+
+    // number of grid points, and the distance (in the numbering) of two neighbours along 'axis'
+    int n = 1;
+    int stride = 1;
+    for (int a = 0; a < dim; a++) {
+        if (a < axis) stride *= (m[a] + 2);
+        n *= (m[a] + 2);
+    }
+
+    // now, we write the big matrix line by line
+    int pos = 0;
+    for (int p = 0; p < n && !error; p++) { // p is the number of a grid point
+        indptr[p] = pos;
+
+        // calculate the position of p in every direction.
+        int remaining = p;
+        int boundary = 0; // 0 or 1
+        int i = 0; // position along axis
+        for (int a = 0; a < dim; a++) {
+            int position = remaining % (m[a] + 2);
+            remaining /= (m[a] + 2);
+            if (position == 0 || position == m[a] + 1) boundary = 1;
+            if (a == axis) i = position;
+        }
+        if (boundary) continue; // the lines of boundary points stay empty
+
+        // copy line i of the 1d matrix
+        for (int e = indptr_1d[i]; e < indptr_1d[i + 1]; e++) {
+            int steps = indices_1d[e] - i; // this neighbour is so many steps away from p
+            indices[pos] = p + steps * stride;
+            data[pos] = data_1d[e];
+            pos++;
+        }
+    }
+    if (!error) indptr[n] = pos;
+
+    free(indptr_1d);
+    free(indices_1d);
+    free(data_1d);
+    return error;
+}
