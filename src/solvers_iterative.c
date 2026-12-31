@@ -208,5 +208,69 @@ int num_cg(const num_csr A, const double *b, double *x, double tol, int maxit) {
     }
 }
 
+// BiCGStab: like CG, but A does not have to be symmetric
+// Each iteration has two steps: a CG-like step in direction p, and a step in direction r,
+// that makes the residual as small as possible.
+int num_bicgstab(const num_csr A, const double *b, double *x, double tol, int maxit) {
+    int n = A.n;
+    double *r = (double *)malloc(sizeof(double) * n);
+    double *r0 = (double *)malloc(sizeof(double) * n); // the first residual, stays fixed
+    double *p = (double *)malloc(sizeof(double) * n);
+    double *Ap = (double *)malloc(sizeof(double) * n);
+    double *Ar = (double *)malloc(sizeof(double) * n);
 
+    double rr = num_residual(A, x, b, r); // r := b - A x
+    num_copy(n, r, r0);
+    num_copy(n, r, p);
+    double rho = rr; // rho = r0^T r
+
+    double limit = tol * num_nrm2(n, b);
+    int iteration = 0;
+    int breakdown = 0; // set to 1, if we would divide by zero
+
+    while (sqrt(rr) > limit && iteration < maxit) {
+        // direction p
+        num_spmv(A, p, Ap); // Ap := A*p
+        double r0Ap = num_dot(n, r0, Ap);
+        if (r0Ap == 0) {
+            breakdown = 1;
+            break;
+        }
+        double alpha = rho / r0Ap;
+        num_axpy(n, alpha, p, x); // x := x + alpha p
+        num_axpy(n, -alpha, Ap, r); // r := r - alpha A p
+
+        // direction r. This omega minimizes the norm of r - omega A r
+        num_spmv(A, r, Ar);
+        double ArAr = num_dot(n, Ar, Ar);
+        double omega = (ArAr > 0) ? num_dot(n, Ar, r) / ArAr : 0; // ArAr = 0: r is already zero
+        num_axpy(n, omega, r, x); // x := x + omega r
+        num_axpy(n, -omega, Ar, r); // r := r - omega A r
+
+        rr = num_dot(n, r, r);
+        iteration++;
+        if (sqrt(rr) <= limit) break;
+
+        // new direction p := r + beta (p - omega A p)
+        double rho_new = num_dot(n, r0, r);
+        if (omega == 0 || rho_new == 0) {
+            breakdown = 1;
+            break;
+        }
+        double beta = rho_new / rho * alpha / omega;
+        #pragma omp parallel for if (n > 50000)
+        for (int i = 0; i < n; i++) {
+            p[i] = r[i] + beta * (p[i] - omega * Ap[i]);
+        }
+        rho = rho_new;
+    }
+    free(r);
+    free(r0);
+    free(p);
+    free(Ap);
+    free(Ar);
+
+    if (breakdown) return -2;
+    return (sqrt(rr) <= limit) ? iteration : -1;
+}
 

@@ -58,6 +58,11 @@ int num_gauss_seidel(const num_csr A, const double *b, double *x, double tol, in
 // returns the number of iterations, -1 if not converged, -2 if p^T A p <= 0 (A not SPD)
 int num_cg(const num_csr A, const double *b, double *x, double tol, int maxit);
 
+// Solve A x = b with BiCGStab. A does not have to be symmetric.
+// the input x is the initial guess. The output is written into this same variable.
+// returns the number of iterations, -1 if not converged, -2 if it breaks down (division by zero)
+int num_bicgstab(const num_csr A, const double *b, double *x, double tol, int maxit);
+
 // ---------------- direct solvers (solvers_direct.c) --------------------------
 
 // Solve a tridiagonal system.
