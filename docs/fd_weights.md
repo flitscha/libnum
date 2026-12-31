@@ -77,13 +77,15 @@ Code: `num_fd_matrix` in `src/finite_differences.c`
 
 A derivative in $x$-direction only uses neighbours in $x$-direction, so we can reuse the lines of the 1d matrix. Only the column numbers change.
 
-**Example:** a grid with 5 × 4 points. The neighbours of point 7 are 6, 8 (in $x$) and 2, 12 (in $y$).
+**Example:** a grid with 5 × 4 points. The neighbours of point 9 are 5, 13 (in $x$) and 8, 10 (in $y$).
 
 ```
-15 16 17 18 19
-10 11 12 13 14
- 5  6  7  8  9
- 0  1  2  3  4
+y
+^   3  7 11 15 19
+|   2  6 10 14 18
+|   1  5  9 13 17
+|   0  4  8 12 16
+ ----------------> x
 ```
 
-One step in $x$-direction changes the number by 1, one step in $y$-direction by 5 (the *stride*).
+One step in $y$-direction changes the number by 1, one step in $x$-direction by 4 (the *stride*). This is the order of a numpy array `u[i, j]` $= u(x_i, y_j)$.

@@ -9,6 +9,11 @@ import numpy as np
 PLOT_DIR = Path(__file__).resolve().parent.parent / "plots"
 
 
+# left-hand side: -(u_xx + u_yy)
+POISSON = {"xx": -1, "yy": -1}
+UNIT_SQUARE = [(0, 1), (0, 1)]
+
+
 # test problems
 
 # known solution: u = exp(x) sin(pi y). The boundary values are taken from u.
@@ -42,7 +47,7 @@ def error_plot():
     hs = np.array([1 / (m + 1) for m in ms])
     errors = []
     for m in ms:
-        X, Y, u = numlib.solve_poisson_2d(f1, u1, m, m)
+        X, Y, u = numlib.solve_pde(POISSON, f1, u1, UNIT_SQUARE, (m, m), solver=numlib.cg)
         errors.append(np.max(np.abs(u - u1(X, Y))))
 
     plt.figure()
@@ -60,12 +65,12 @@ def error_plot():
 def solution_plot():
     fig, axes = plt.subplots(1, 2, figsize=(12, 4))
 
-    X, Y, u = numlib.solve_poisson_2d(f2, g2, 100, 100)
+    X, Y, u = numlib.solve_pde(POISSON, f2, g2, UNIT_SQUARE, (100, 100), solver=numlib.cg)
     image = axes[0].contourf(X, Y, u, 20)
     axes[0].set_title("f = 0, u = 1 on the top edge")
     fig.colorbar(image)
 
-    X, Y, u = numlib.solve_poisson_2d(f3, g3, 200, 100, x_range=(0, 2))
+    X, Y, u = numlib.solve_pde(POISSON, f3, g3, [(0, 2), (0, 1)], (200, 100), solver=numlib.cg)
     image = axes[1].contourf(X, Y, u, 20)
     axes[1].set_title("f = 1, u = 0 on the boundary")
     fig.colorbar(image)
@@ -86,8 +91,13 @@ def solver_plot():
         iterations = []
         for m in ms:
             h = 1 / (m + 1)
-            A, b = numlib.poisson_2d(np.ones((m, m)), h, h)
-            u, its = solver(A, b, maxit=100_000)
+            L = numlib.pde_matrix(POISSON, (m, m), (h, h))
+            known = np.full((m + 2, m + 2), True)
+            known[1:-1, 1:-1] = False # inner points
+            f = np.ones((m + 2) ** 2)
+            u = np.zeros((m + 2) ** 2)
+            A, b = numlib.insert_known(L, f, known.ravel(), u)
+            v, its = solver(A, b, maxit=100_000)
             iterations.append(its)
         print(name, iterations)
         plt.loglog(ms, iterations, "o-", label=name)
