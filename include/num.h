@@ -99,6 +99,14 @@ int num_fd_matrix_1d(int m, double h, int k, int order, int *indptr, int *indice
 
 // --------------- assemble linear systems (assemble.c) ----------------------------
 
+// L u = f, where u[i] is already known for all i with known[i] = 1 (e.g. boundary points).
+// Writes the smaller system A x = b for the unknown points (A in CSR format).
+// The other entries of u are not used.
+// indices and data need at most as many entries as L; indptr at most L.n + 1.
+// Returns the number of unknowns.
+int num_insert_known(const num_csr L, const double *f, const int *known, const double *u,
+                     int *indptr, int *indices, double *data, double *b);
+
 // 2d poisson equation -(u_xx + u_yy) = f on a rectangle, 5-point formula, mx*my inner points.
 // Unknown k = j*mx + i belongs to the point (x_i, y_j); j = 0 is the bottom row.
 // hx, hy are the step sizes.

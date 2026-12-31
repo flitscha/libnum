@@ -74,6 +74,9 @@ lib.num_fd_weights.restype = ct.c_int
 lib.num_fd_matrix_1d.argtypes = [ct.c_int, ct.c_double, ct.c_int, ct.c_int, i32, i32, f64]
 lib.num_fd_matrix_1d.restype = ct.c_int
 
+lib.num_insert_known.argtypes = [NumCSR, f64, i32, f64, i32, i32, f64, f64]
+lib.num_insert_known.restype = ct.c_int
+
 lib.num_poisson_2d_nnz.argtypes = [ct.c_int, ct.c_int]
 lib.num_poisson_2d_nnz.restype = ct.c_int
 
@@ -298,6 +301,22 @@ def fd_matrix_1d(m, h, k, order=2):
     if lib.num_fd_matrix_1d(m, h, k, order, indptr, indices, data) != 0:
         raise ValueError("order must be even, and the grid needs at least order + k points")
     return _make_csr(m + 2, indptr, indices, data)
+
+
+def insert_known(L, f, known, u):
+    """
+    L u = f, where some values of u are already known (known: array of True/False).
+    Returns the system (A, b) for the unknown values.
+    """
+    n = np.count_nonzero(np.logical_not(known))  # number of unknowns
+    nnz = L.indptr[L.n]  # upper bound for the number of entries
+    indptr = np.empty(n + 1, dtype=np.int32)
+    indices = np.empty(nnz, dtype=np.int32)
+    data = np.empty(nnz)
+    b = np.empty(n)
+    known = np.ascontiguousarray(known, dtype=np.int32)
+    lib.num_insert_known(L, _vec(f), known, _vec(u), indptr, indices, data, b)
+    return _make_csr(n, indptr, indices, data), b
 
 
 def poisson_2d(f, hx, hy, g_bottom=0, g_top=0, g_left=0, g_right=0):
