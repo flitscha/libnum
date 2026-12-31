@@ -288,17 +288,16 @@ def fd_weights(offsets, k):
 def fd_matrix_1d(m, h, k, order=2):
     """
     Matrix of the k-th derivative on a 1d grid with m inner points, error O(h^order).
-    It has m lines (inner points) and m+2 columns (all points, including the boundary).
-    Returns the CSR arrays (indptr, indices, data).
+    One line and one column per grid point (m+2). The lines of the two boundary points are empty.
+    Returns a NumCSR.
     """
     size = m * (order + k)  # upper bound for the number of entries
-    indptr = np.empty(m + 1, dtype=np.int32)
+    indptr = np.empty(m + 3, dtype=np.int32)
     indices = np.empty(size, dtype=np.int32)
     data = np.empty(size)
     if lib.num_fd_matrix_1d(m, h, k, order, indptr, indices, data) != 0:
         raise ValueError("order must be even, and the grid needs at least order + k points")
-    nnz = indptr[m]
-    return indptr, indices[:nnz], data[:nnz]
+    return _make_csr(m + 2, indptr, indices, data)
 
 
 def poisson_2d(f, hx, hy, g_bottom=0, g_top=0, g_left=0, g_right=0):

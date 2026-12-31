@@ -88,11 +88,11 @@ int num_gauss_inplace(int n, double *A, double *x);
 int num_fd_weights(int n, const int *offsets, int k, double *w);
 
 // Matrix of the k-th derivative in 1d, with error O(h^order), order = 2, 4, 6, ...
-// The grid has the points 0, ..., m+1, where 0 and m+1 are the boundary. The matrix has m lines
-// (inner points) and m+2 columns (all points), and is saved in CSR format.
+// The grid has the points 0, ..., m+1, where 0 and m+1 are the boundary. The matrix is square:
+// one line and one column per grid point. The lines 0 and m+1 are empty. Saved in CSR format.
 // Central formulas are used where they fit, one-sided formulas next to the boundary.
-// indptr has length m+1. For indices and data, m*(order+k) entries are always enough;
-// indptr[m] is the actual number.
+// indptr has length m+3. For indices and data, m*(order+k) entries are always enough;
+// indptr[m+2] is the actual number.
 // Returns -1 if the order is not even, or the grid has too few points; otherwise 0.
 int num_fd_matrix_1d(int m, double h, int k, int order, int *indptr, int *indices, double *data);
 

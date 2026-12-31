@@ -50,7 +50,7 @@ Code: `num_fd_matrix_1d` in `src/finite_differences.c`
 
 Applies such a formula at every inner point: (matrix) · (values of $u$ on the grid) ≈ $u^{(k)}$ at the inner points.
 
-- **One line per inner point** ($m$), **one column per grid point** ($m+2$, including the boundary).
+- **One line and one column per grid point** ($m+2$, including the boundary). The lines of the two boundary points are empty.
 - **Central formula** where it fits, i.e. if the points $i-s, \dots, i+s$ are all on the grid.
 - **One-sided formula** next to the boundary: the first (or last) `order + k` points of the grid.
 - All entries are divided by $h^k$, because the weights only give $h^k u^{(k)}$.
@@ -58,12 +58,14 @@ Applies such a formula at every inner point: (matrix) · (values of $u$ on the g
 **Example:** $k = 2$, order 4, $m = 6$ (times $12h^2$):
 
 ```
+  0   0   0   0   0   0   0   0    boundary (empty)
  10 -15  -4  14  -6   1   0   0    one-sided
  -1  16 -30  16  -1   0   0   0
   0  -1  16 -30  16  -1   0   0
   0   0  -1  16 -30  16  -1   0
   0   0   0  -1  16 -30  16  -1
   0   0   1  -6  14  -4 -15  10    one-sided
+  0   0   0   0   0   0   0   0    boundary (empty)
 ```
 
 The one-sided lines make the matrix unsymmetric, so CG is not suitable for order > 2.

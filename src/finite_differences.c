@@ -40,7 +40,7 @@ int num_fd_weights(int n, const int *offsets, int k, double *w) {
     return error;
 }
 
-// Matrix of the k-th derivative in 1d: one line per inner point, one column per grid point.
+// Matrix of the k-th derivative in 1d: one line and one column per grid point.
 int num_fd_matrix_1d(int m, double h, int k, int order, int *indptr, int *indices, double *data) {
     // grid points: 0, ..., m+1. The points 0 and m+1 are the boundary
     int s = (order + k - 1) / 2; // the central formula uses the points i-s, ..., i+s
@@ -59,7 +59,8 @@ int num_fd_matrix_1d(int m, double h, int k, int order, int *indptr, int *indice
 
     double scale = 1.0 / pow(h, k);
     int pos = 0;
-    indptr[0] = 0;
+    indptr[0] = 0; // line 0 begins at 0
+    indptr[1] = 0; // line 0 is empty, because point 0 is on the boundary
 
     // write the matrix line by line
     for (int i = 1; i <= m; i++) {
@@ -84,8 +85,9 @@ int num_fd_matrix_1d(int m, double h, int k, int order, int *indptr, int *indice
             w[j] *= scale;
         }
         pos += n;
-        indptr[i] = pos;
+        indptr[i + 1] = pos; // end of line i
     }
+    indptr[m + 2] = pos; // line m+1 is empty too
     free(offsets);
     free(w_central);
     return 0;
